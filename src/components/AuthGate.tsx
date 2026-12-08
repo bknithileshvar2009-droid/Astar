@@ -22,6 +22,8 @@ import {
   db,
   googleProvider,
   OWNER_EMAIL,
+  ADMIN_EMAILS,
+  isAdminEmail,
   COMMUNITY_ID,
   handleFirestoreError,
   OperationType,
@@ -33,6 +35,7 @@ import {
   GENERATED_ASSETS,
   getTodayDateString,
 } from '../constants/quotes';
+import { BrandLogo } from './BrandLogo';
 
 interface AuthGateProps {
   user: User | null;
@@ -47,16 +50,31 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   authLoading,
   profileLoading,
 }) => {
-  const [inviteCode, setInviteCode] = useState('');
+  const [inviteCode, setInviteCode] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = params.get('invite')?.trim().toUpperCase() || '';
+    if (fromUrl) {
+      try {
+        localStorage.setItem('ma2_invite_code', fromUrl);
+      } catch {
+        // ignore storage errors
+      }
+      return fromUrl;
+    }
+    try {
+      return localStorage.getItem('ma2_invite_code') || '';
+    } catch {
+      return '';
+    }
+  });
   const [username, setUsername] = useState(user?.displayName || '');
   const [dailyTarget, setDailyTarget] = useState(50);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const isOwnerUser =
-    Boolean(user?.email) &&
-    user?.email?.toLowerCase() === OWNER_EMAIL.toLowerCase() &&
-    user?.emailVerified === true;
+    isAdminEmail(user?.email) && user?.emailVerified === true;
 
   const handleGoogleLogin = async () => {
     setErrorMsg(null);
@@ -166,7 +184,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
       const annRef = doc(db, 'announcements', 'welcome_notice');
       batch.set(annRef, {
         communityId: COMMUNITY_ID,
-        title: 'Welcome to Elite Study Marathon Command Center',
+        title: 'Welcome to MA² — Elite Study Marathon Command Center',
         content:
           'We are not studying alone. Share your timetable sessions, log your honest daily review every night, and keep the squad streak alive!',
         priority: 'exam',
@@ -277,6 +295,11 @@ export const AuthGate: React.FC<AuthGateProps> = ({
       });
 
       await batch.commit();
+      try {
+        localStorage.removeItem('ma2_invite_code');
+      } catch {
+        // ignore
+      }
     } catch (err) {
       setErrorMsg(
         err instanceof Error
@@ -290,12 +313,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
   if (authLoading || profileLoading) {
     return (
-      <div className="min-h-screen bg-[#060913] text-[#F1F5F9] flex flex-col items-center justify-center p-6">
-        <div className="w-12 h-12 rounded-2xl bg-[#0D1326] border border-[#00E5FF]/40 flex items-center justify-center mb-4">
-          <Shield className="w-6 h-6 text-[#00E5FF] animate-pulse" />
-        </div>
+      <div className="min-h-screen bg-[#060913] text-[#F1F5F9] flex flex-col items-center justify-center p-6 gap-4">
+        <BrandLogo size="lg" showSubtitle />
         <p className="text-sm font-medium text-[#94A3B8]">
-          Verifying Private Squad Credentials...
+          Verifying MA² Private Squad Credentials...
         </p>
       </div>
     );
@@ -310,7 +331,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           <div className="lg:col-span-7 relative min-h-[280px] lg:min-h-[540px] flex flex-col justify-between p-8 overflow-hidden bg-[#080D1A]">
             <img
               src={GENERATED_ASSETS.heroCommand}
-              alt="Elite Study Marathon Command Center"
+              alt="MA² Elite Study Marathon Command Center"
               referrerPolicy="no-referrer"
               className="absolute inset-0 w-full h-full object-cover opacity-45"
               onError={(e) => {
@@ -320,8 +341,9 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             <div className="absolute inset-0 bg-gradient-to-t from-[#060913] via-[#060913]/60 to-transparent" />
 
             <div className="relative z-10 flex items-center justify-between">
-              <span className="text-xs font-mono tracking-wider text-[#00E5FF]">
-                INVITATION-ONLY SQUAD ACCESS · 3–5 MEMBERS
+              <BrandLogo size="md" showSubtitle />
+              <span className="text-xs font-mono tracking-wider text-[#F5C451]">
+                INVITATION-ONLY · 3–5 FRIENDS
               </span>
             </div>
 
@@ -330,24 +352,24 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 className="text-3xl md:text-5xl font-extrabold font-display tracking-tight text-white leading-tight"
                 style={{ textWrap: 'balance' }}
               >
-                Our Target. Our Marathon. Our Success.
+                MA² — Our Target. Our Marathon. Our Success.
               </h1>
               <p className="text-sm md:text-base text-[#94A3B8] max-w-xl leading-relaxed">
                 A private, high-accountability study competition platform built exclusively for an
-                invited circle of friends. Real-time shared timetables, live marathon countdowns,
-                honest daily reviews, and Tanglish mass motivation.
+                invited circle of friends. Real-time shared timetables, live marathon countdowns to
+                3rd March 2027, honest daily reviews, and Tanglish mass motivation.
               </p>
               <div className="pt-2 border-t border-[#1E293B]/80 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#CBD5E1]">
                 <span>Real-Time Shared Timetable</span>
                 <span aria-hidden="true">·</span>
-                <span>Verified Daily Review Ledger</span>
+                <span>Countdown to 3rd March 2027</span>
                 <span aria-hidden="true">·</span>
                 <span>Zero Public Access</span>
               </div>
             </div>
 
             <div className="relative z-10 bg-[#060913]/85 backdrop-blur-md border border-[#1E293B] rounded-2xl p-4">
-              <p className="text-xs font-mono text-[#F59E0B] mb-1">MASS MOTIVATION</p>
+              <p className="text-xs font-mono text-[#F5C451] mb-1">MASS MOTIVATION</p>
               <p className="text-sm font-semibold text-[#F1F5F9] italic">
                 &ldquo;Namma speed mukkiyam illa... namma consistency dhaan mukkiyam!&rdquo;
               </p>
@@ -356,17 +378,28 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
           {/* Right Private Authentication Portal */}
           <div className="lg:col-span-5 p-8 md:p-10 flex flex-col justify-center bg-[#0D1326]">
-            <div className="w-12 h-12 rounded-2xl bg-[#00E5FF]/10 border border-[#00E5FF]/30 flex items-center justify-center mb-6">
-              <Lock className="w-6 h-6 text-[#00E5FF]" />
+            <div className="mb-6">
+              <BrandLogo size="lg" showSubtitle />
             </div>
 
             <h2 className="text-2xl font-bold font-display text-white mb-2">
-              Private Squad Gate
+              MA² Private Squad Gate
             </h2>
-            <p className="text-sm text-[#94A3B8] mb-8 leading-relaxed">
+            <p className="text-sm text-[#94A3B8] mb-6 leading-relaxed">
               Public registration is disabled. Sign in with your Google account to verify your
-              owner credentials or redeem a private friend invitation code.
+              admin credentials or redeem a private friend invitation link.
             </p>
+
+            {inviteCode && (
+              <div className="mb-6 p-3.5 rounded-xl bg-[#F5C451]/10 border border-[#F5C451]/40 text-xs text-[#F8FAFC] space-y-1">
+                <div className="font-mono text-[#F5C451] font-bold">
+                  INVITE LINK DETECTED: {inviteCode}
+                </div>
+                <p className="text-[#CBD5E1]">
+                  Sign in with Google below and your invitation code will be automatically pre-filled.
+                </p>
+              </div>
+            )}
 
             {errorMsg && (
               <div className="mb-6 p-3.5 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/30 text-xs text-[#FCA5A5] flex items-start gap-2.5">
@@ -377,7 +410,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
             <button
               onClick={handleGoogleLogin}
-              className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#00E5FF] text-[#060913] font-bold text-sm hover:bg-[#00E5FF]/90 transition-all flex items-center justify-center gap-3 shadow-lg shadow-[#00E5FF]/10 cursor-pointer"
+              className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-gradient-to-r from-[#F5C451] to-[#EAB308] text-[#040711] font-bold text-sm hover:opacity-95 transition-all flex items-center justify-center gap-3 shadow-lg shadow-[#F5C451]/15 cursor-pointer"
             >
               <Shield className="w-4 h-4" />
               <span>Authenticate with Google</span>
@@ -386,8 +419,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({
 
             <div className="mt-8 pt-6 border-t border-[#1E293B] space-y-2.5 text-xs text-[#64748B]">
               <p className="text-[#94A3B8] font-medium">Access Protocol:</p>
-              <p>1. Owner ({OWNER_EMAIL}) receives full administrator controls.</p>
-              <p>2. Invited friends must enter an active invite code issued by the Owner.</p>
+              <p>1. Admins ({ADMIN_EMAILS.join(', ')}) receive full administrator controls.</p>
+              <p>2. Invited friends must enter an active invite code issued by an Admin.</p>
               <p>3. Study data remains strictly encrypted and isolated to approved members.</p>
             </div>
           </div>

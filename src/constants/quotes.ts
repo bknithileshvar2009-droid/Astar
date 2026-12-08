@@ -1,6 +1,7 @@
 import { MarathonConfig } from '../types';
 
 export const GENERATED_ASSETS = {
+  logoMaSquared: '/src/assets/images/logo_ma_squared_1796693364138.jpg',
   heroCommand: '/src/assets/images/hero_marathon_command_1796657657670.jpg',
   badgeChampion: '/src/assets/images/badge_consistency_champion_1796657660811.jpg',
   badgeFinisher: '/src/assets/images/badge_marathon_finisher_1796657660158.jpg',
@@ -83,12 +84,17 @@ export const BUILT_IN_TANGLISH_QUOTES: BuiltInQuote[] = [
   },
 ];
 
+export const TARGET_EXAM_DATE_ISO = '2027-03-03T23:59:59';
+export const TARGET_EXAM_LABEL = '3rd March 2027';
+
 export const DEFAULT_MARATHON_CONFIG: MarathonConfig = {
   communityId: 'elite-marathon',
-  title: 'ELITE FINAL EXAM MARATHON 2027',
+  title: 'MA² MARATHON — 3RD MARCH 2027',
   startDate: '2026-12-01T00:00:00',
-  endDate: '2027-01-15T23:59:59',
+  endDate: TARGET_EXAM_DATE_ISO,
   dailyGoalHours: 6,
+  dailyGoalQuestions: 50,
+  pointMultiplier: 1,
   groupQuestionTarget: 5000,
   pointsDailyReview: 10,
   pointsStudySession: 15,

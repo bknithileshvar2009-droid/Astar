@@ -127,33 +127,41 @@ export const DailyReviewSystem: React.FC<DailyReviewSystemProps> = ({
       }
       const nextLongestStreak = Math.max(currentMember.longestStreak, nextStreak);
 
-      // Compute points based on owner-configured rules
-      let totalEarnedToday = config.pointsDailyReview; // +10 base review
+      // Compute points based on owner-configured rules & global point multiplier
+      const multiplier = Math.max(0.5, Math.min(10, Number(config.pointMultiplier) || 1));
+      const multTag = multiplier !== 1 ? ` [${multiplier}x Multiplier]` : '';
+      const requiredDailyQuestions =
+        config.dailyGoalQuestions || currentMember.dailyQuestionTarget;
+
+      const reviewPts = Math.max(1, Math.round(config.pointsDailyReview * multiplier));
+      let totalEarnedToday = reviewPts;
       const breakdown: { reason: string; category: string; pts: number }[] = [
         {
-          reason: `Completed Daily Study Review (${todayStr})`,
+          reason: `Completed Daily Study Review (${todayStr})${multTag}`,
           category: 'daily_review',
-          pts: config.pointsDailyReview,
+          pts: reviewPts,
         },
       ];
 
       // Reached daily question target (requires honest studyHours >= 0.5)
-      if (qCount >= currentMember.dailyQuestionTarget && sHours >= 0.5) {
-        totalEarnedToday += config.pointsDailyTarget;
+      if (qCount >= requiredDailyQuestions && sHours >= 0.5) {
+        const targetPts = Math.max(1, Math.round(config.pointsDailyTarget * multiplier));
+        totalEarnedToday += targetPts;
         breakdown.push({
-          reason: `Reached Daily Question Target (${qCount}/${currentMember.dailyQuestionTarget} Qs)`,
+          reason: `Reached Daily Question Requirement (${qCount}/${requiredDailyQuestions} Qs)${multTag}`,
           category: 'daily_target',
-          pts: config.pointsDailyTarget,
+          pts: targetPts,
         });
       }
 
       // 7-day consistency streak bonus
       if (nextStreak > 0 && nextStreak % 7 === 0) {
-        totalEarnedToday += config.pointsStreak7;
+        const streakPts = Math.max(1, Math.round(config.pointsStreak7 * multiplier));
+        totalEarnedToday += streakPts;
         breakdown.push({
-          reason: `Maintained a ${nextStreak}-Day Study Streak!`,
+          reason: `Maintained a ${nextStreak}-Day Study Streak!${multTag}`,
           category: 'streak_bonus',
-          pts: config.pointsStreak7,
+          pts: streakPts,
         });
       }
 
@@ -166,11 +174,12 @@ export const DailyReviewSystem: React.FC<DailyReviewSystemProps> = ({
         pastWeekQuestions < currentMember.weeklyQuestionTarget &&
         pastWeekQuestions + qCount >= currentMember.weeklyQuestionTarget
       ) {
-        totalEarnedToday += config.pointsWeeklyTarget;
+        const weeklyPts = Math.max(1, Math.round(config.pointsWeeklyTarget * multiplier));
+        totalEarnedToday += weeklyPts;
         breakdown.push({
-          reason: `Completed Weekly Question Target (${currentMember.weeklyQuestionTarget} Qs)`,
+          reason: `Completed Weekly Question Target (${currentMember.weeklyQuestionTarget} Qs)${multTag}`,
           category: 'weekly_target',
-          pts: config.pointsWeeklyTarget,
+          pts: weeklyPts,
         });
       }
 

@@ -26,6 +26,7 @@ service cloud.firestore {
     function isAdmin() {
       return isSignedIn() && (
         request.auth.token.email == 'kmmbabu@gmail.com' ||
+        request.auth.token.email == 'bknithileshvar2009@gmail.com' ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -107,6 +108,7 @@ service cloud.firestore {
       ]) &&
       data.keys().hasOnly([
         'communityId', 'title', 'startDate', 'endDate', 'dailyGoalHours',
+        'dailyGoalQuestions', 'pointMultiplier',
         'groupQuestionTarget', 'pointsDailyReview', 'pointsStudySession',
         'pointsDailyTarget', 'pointsWeeklyTarget', 'pointsStreak7',
         'timezone', 'updatedBy', 'updatedAt'
@@ -116,6 +118,8 @@ service cloud.firestore {
       data.startDate is string && data.startDate.size() >= 8 && data.startDate.size() <= 40 &&
       data.endDate is string && data.endDate.size() >= 8 && data.endDate.size() <= 40 &&
       data.dailyGoalHours is number && data.dailyGoalHours >= 1 && data.dailyGoalHours <= 24 &&
+      (!('dailyGoalQuestions' in data) || (data.dailyGoalQuestions is number && data.dailyGoalQuestions >= 1 && data.dailyGoalQuestions <= 5000)) &&
+      (!('pointMultiplier' in data) || (data.pointMultiplier is number && data.pointMultiplier >= 0.5 && data.pointMultiplier <= 10)) &&
       data.groupQuestionTarget is number && data.groupQuestionTarget >= 10 && data.groupQuestionTarget <= 1000000 &&
       data.pointsDailyReview is number && data.pointsDailyReview >= 1 && data.pointsDailyReview <= 1000 &&
       data.pointsStudySession is number && data.pointsStudySession >= 1 && data.pointsStudySession <= 1000 &&

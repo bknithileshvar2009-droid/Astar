@@ -19,7 +19,7 @@ import {
   db,
   handleFirestoreError,
   OperationType,
-  OWNER_EMAIL,
+  isAdminEmail,
 } from '../firebase';
 import { auth } from '../firebase';
 import { MemberProfile, MotivationalQuote } from '../types';
@@ -47,7 +47,7 @@ export const MassMotivation: React.FC<MassMotivationProps> = ({
 
   const isOwner =
     currentMember.role === 'owner' ||
-    auth.currentUser?.email?.toLowerCase() === OWNER_EMAIL.toLowerCase();
+    isAdminEmail(auth.currentUser?.email);
 
   // Merge built-in quotes with approved Firestore quotes (avoiding duplicates by text)
   const approvedFirestoreQuotes = quotes.filter((q) => q.status === 'approved');

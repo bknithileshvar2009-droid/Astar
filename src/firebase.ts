@@ -8,7 +8,17 @@ export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
-export const OWNER_EMAIL = 'kmmbabu@gmail.com';
+export const OWNER_EMAIL = 'bknithileshvar2009@gmail.com';
+export const ADMIN_EMAILS = [
+  'bknithileshvar2009@gmail.com',
+  'kmmbabu@gmail.com',
+];
+
+export function isAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  return ADMIN_EMAILS.includes(email.toLowerCase().trim());
+}
+
 export const COMMUNITY_ID = 'elite-marathon';
 
 export enum OperationType {

@@ -28,6 +28,8 @@ import {
   GENERATED_ASSETS,
   getFormattedDayHeader,
   getTodayDateString,
+  TARGET_EXAM_DATE_ISO,
+  TARGET_EXAM_LABEL,
 } from '../constants/quotes';
 
 interface DashboardHomeProps {
@@ -65,8 +67,12 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({
   const todayStr = getTodayDateString(config.timezone);
   const formattedDay = getFormattedDayHeader(config.timezone);
 
-  // Compute countdown to Marathon End Date
-  const endMs = new Date(config.endDate).getTime() || Date.now() + 30 * 86400000;
+  // Compute countdown to 3rd March 2027 (or owner-configured custom date)
+  const effectiveEndDate =
+    !config.endDate || config.endDate.startsWith('2027-01-15')
+      ? TARGET_EXAM_DATE_ISO
+      : config.endDate;
+  const endMs = new Date(effectiveEndDate).getTime() || new Date(TARGET_EXAM_DATE_ISO).getTime();
   const diffMs = Math.max(0, endMs - nowMs);
   const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
   const hours = Math.floor((diffMs / (1000 * 60 * 60)) % 24);
@@ -121,11 +127,11 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({
   };
 
   return (
-    <div className="space-y-8">
-      {/* Top Hero Split: Welcome + Live Marathon Countdown */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+    <div className="space-y-5 sm:space-y-7">
+      {/* Top Hero Split: Welcome + Live 3rd March 2027 Countdown */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
         {/* Welcome & Live Study Status Card */}
-        <div className="lg:col-span-7 relative rounded-2xl bg-[#0D1326] border border-[#1E293B] p-6 md:p-8 flex flex-col justify-between overflow-hidden">
+        <div className="lg:col-span-7 relative rounded-2xl sm:rounded-3xl bg-[#0D1326] border border-[#F5C451]/30 p-5 sm:p-7 flex flex-col justify-between overflow-hidden shadow-2xl">
           <img
             src={GENERATED_ASSETS.heroCommand}
             alt="Study Command Backdrop"
@@ -135,42 +141,45 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({
               e.currentTarget.style.display = 'none';
             }}
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0D1326] via-[#0D1326]/90 to-transparent pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-br from-[#060A13] via-[#091122]/90 to-[#0C1826]/80 pointer-events-none" />
 
-          <div className="relative z-10 space-y-4">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[#94A3B8]">
-              <span className="font-mono text-[#00E5FF]">{formattedDay}</span>
+          <div className="relative z-10 space-y-3 sm:space-y-4">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs text-[#CBD5E1]">
+              <span className="font-mono text-[#F5C451] font-bold">{formattedDay}</span>
               <span aria-hidden="true">·</span>
-              <span>{config.title}</span>
+              <span className="text-[#10B981] font-semibold">
+                Target: {TARGET_EXAM_LABEL}
+              </span>
               <span aria-hidden="true">·</span>
               <span>
-                Squad Size: {approvedMembers.length} {approvedMembers.length === 1 ? 'Member' : 'Friends'}
+                Squad: {approvedMembers.length}{' '}
+                {approvedMembers.length === 1 ? 'Scholar' : 'Friends'}
               </span>
             </div>
 
             <h1
-              className="text-2xl md:text-4xl font-extrabold font-display text-white tracking-tight"
+              className="text-xl sm:text-3xl md:text-4xl font-extrabold font-display text-white tracking-tight leading-snug"
               style={{ textWrap: 'balance' }}
             >
-              Vanakkam, {currentMember.username}. Every Question Counts Today.
+              Vanakkam, {currentMember.username}. Every Question Counts Toward 3rd March 2027.
             </h1>
 
-            <p className="text-sm text-[#94A3B8] max-w-xl leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#CBD5E1] max-w-xl leading-relaxed">
               Today&apos;s personal target is{' '}
-              <span className="text-white font-semibold tabular-nums">
+              <span className="text-[#F5C451] font-bold tabular-nums">
                 {currentMember.dailyQuestionTarget} questions
               </span>{' '}
               and{' '}
-              <span className="text-white font-semibold tabular-nums">
+              <span className="text-[#10B981] font-bold tabular-nums">
                 {config.dailyGoalHours} study hours
               </span>
-              . Keep your squad updated with what you are studying right now.
+              . Broadcast your live study topic to motivate your squad in real time.
             </p>
           </div>
 
-          {/* Live Study Status Bar */}
-          <div className="relative z-10 mt-6 pt-5 border-t border-[#1E293B] flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-            <div className="flex-1">
+          {/* Live Study Status Bar (Mobile-Fit Stack + Desktop Inline) */}
+          <div className="relative z-10 mt-5 pt-4 border-t border-white/10 flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
+            <div className="flex-1 min-w-0">
               <label className="block text-[11px] text-[#94A3B8] mb-1">
                 Your Current Live Subject / Topic
               </label>
@@ -180,90 +189,102 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({
                 maxLength={80}
                 onChange={(e) => setLiveSubject(e.target.value)}
                 placeholder="e.g. Organic Chemistry - Reaction Mechanisms"
-                className="w-full px-3.5 py-2 rounded-xl bg-[#060913] border border-[#1E293B] text-xs text-white focus:outline-none focus:border-[#00E5FF]"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#05080F] border border-white/15 text-xs text-white"
               />
             </div>
-            <div className="flex items-end gap-2 pt-1 sm:pt-4">
+            <div className="grid grid-cols-2 sm:flex items-center gap-2">
               <button
                 onClick={() => handleToggleLiveStudy(!currentMember.isStudyingNow)}
                 disabled={updatingStatus}
-                className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                   currentMember.isStudyingNow
-                    ? 'bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40 hover:bg-[#10B981]/25'
-                    : 'bg-[#00E5FF] text-[#060913] hover:bg-[#00E5FF]/90'
+                    ? 'bg-[#10B981]/20 text-[#10B981] border border-[#10B981]/60 hover:bg-[#10B981]/30'
+                    : 'bg-gradient-to-r from-[#F5C451] to-[#EAB308] text-[#05080F] hover:opacity-95 shadow-md'
                 }`}
               >
-                <Radio className="w-3.5 h-3.5" />
-                <span>
-                  {currentMember.isStudyingNow ? 'Live: Studying Now' : 'Broadcast Live Study'}
+                <Radio className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">
+                  {currentMember.isStudyingNow ? 'Studying Live' : 'Go Live'}
                 </span>
               </button>
               <button
                 onClick={() => onNavigate('review')}
-                className="min-h-[42px] px-4 py-2 rounded-xl bg-[#1E293B] text-white hover:bg-[#334155] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#00E5FF]/15 border border-[#00E5FF]/40 text-[#00E5FF] hover:bg-[#00E5FF]/25 text-xs font-bold transition-colors flex items-center justify-center cursor-pointer"
               >
-                {myTodayReview ? 'View Daily Review' : 'Submit Daily Review'}
+                <span className="truncate">
+                  {myTodayReview ? 'View Review' : 'Daily Review'}
+                </span>
               </button>
             </div>
           </div>
         </div>
 
-        {/* Live Marathon Countdown Card */}
-        <div className="lg:col-span-5 rounded-2xl bg-[#0D1326] border border-[#1E293B] p-6 md:p-8 flex flex-col justify-between">
-          <div className="flex items-center justify-between">
+        {/* Live 3rd March 2027 Countdown Card */}
+        <div className="lg:col-span-5 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#141A2E] via-[#0B1020] to-[#060912] border border-[#F5C451]/40 p-5 sm:p-7 flex flex-col justify-between shadow-2xl">
+          <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-xs font-mono text-[#00E5FF]">LIVE MARATHON COUNTDOWN</p>
-              <h2 className="text-lg font-bold font-display text-white mt-0.5">
-                Target Finish Window
+              <p className="text-[11px] font-mono text-[#F5C451] font-bold tracking-wider">
+                COUNTDOWN TO 3RD MARCH 2027
+              </p>
+              <h2 className="text-base sm:text-lg font-bold font-display text-white mt-0.5">
+                MA² Final Target Window
               </h2>
             </div>
             <button
               onClick={() => onNavigate('marathon')}
-              className="min-h-[40px] px-3 py-1.5 rounded-lg border border-[#1E293B] text-xs text-[#94A3B8] hover:text-white flex items-center gap-1 cursor-pointer"
+              className="min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#05080F] border border-[#F5C451]/35 text-xs text-[#F5C451] hover:border-[#F5C451] flex items-center gap-1 shrink-0 cursor-pointer"
             >
-              <span>Milestones</span>
+              <span>Details</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          {/* 4-Unit Monospace Digital Readout */}
-          <div className="grid grid-cols-4 gap-2.5 my-6">
-            <div className="bg-[#060913] border border-[#1E293B] rounded-xl p-3 text-center">
-              <div className="text-2xl md:text-3xl font-bold font-mono tabular-nums text-[#00E5FF]">
+          {/* 4-Unit Mobile-Fit & Desktop Monospace Digital Readout */}
+          <div className="grid grid-cols-4 gap-2 sm:gap-2.5 my-5">
+            <div className="bg-[#05080F] border border-[#F5C451]/45 rounded-xl p-2.5 sm:p-3.5 text-center shadow-inner">
+              <div className="text-xl sm:text-2xl md:text-3xl font-extrabold font-mono tabular-nums text-[#F5C451]">
                 {String(days).padStart(2, '0')}
               </div>
-              <div className="text-[11px] text-[#94A3B8] mt-1">Days</div>
+              <div className="text-[10px] sm:text-[11px] text-[#CBD5E1] mt-1 font-medium">
+                Days
+              </div>
             </div>
-            <div className="bg-[#060913] border border-[#1E293B] rounded-xl p-3 text-center">
-              <div className="text-2xl md:text-3xl font-bold font-mono tabular-nums text-white">
+            <div className="bg-[#05080F] border border-white/15 rounded-xl p-2.5 sm:p-3.5 text-center">
+              <div className="text-xl sm:text-2xl md:text-3xl font-extrabold font-mono tabular-nums text-white">
                 {String(hours).padStart(2, '0')}
               </div>
-              <div className="text-[11px] text-[#94A3B8] mt-1">Hours</div>
+              <div className="text-[10px] sm:text-[11px] text-[#94A3B8] mt-1 font-medium">
+                Hours
+              </div>
             </div>
-            <div className="bg-[#060913] border border-[#1E293B] rounded-xl p-3 text-center">
-              <div className="text-2xl md:text-3xl font-bold font-mono tabular-nums text-white">
+            <div className="bg-[#05080F] border border-white/15 rounded-xl p-2.5 sm:p-3.5 text-center">
+              <div className="text-xl sm:text-2xl md:text-3xl font-extrabold font-mono tabular-nums text-white">
                 {String(minutes).padStart(2, '0')}
               </div>
-              <div className="text-[11px] text-[#94A3B8] mt-1">Mins</div>
+              <div className="text-[10px] sm:text-[11px] text-[#94A3B8] mt-1 font-medium">
+                Mins
+              </div>
             </div>
-            <div className="bg-[#060913] border border-[#1E293B] rounded-xl p-3 text-center">
-              <div className="text-2xl md:text-3xl font-bold font-mono tabular-nums text-[#F59E0B]">
+            <div className="bg-[#05080F] border border-[#10B981]/45 rounded-xl p-2.5 sm:p-3.5 text-center">
+              <div className="text-xl sm:text-2xl md:text-3xl font-extrabold font-mono tabular-nums text-[#10B981]">
                 {String(seconds).padStart(2, '0')}
               </div>
-              <div className="text-[11px] text-[#94A3B8] mt-1">Secs</div>
+              <div className="text-[10px] sm:text-[11px] text-[#CBD5E1] mt-1 font-medium">
+                Secs
+              </div>
             </div>
           </div>
 
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-[#94A3B8]">Today&apos;s Question Target Progress</span>
-              <span className="font-mono tabular-nums text-white">
+              <span className="text-[#CBD5E1]">Today&apos;s Question Target</span>
+              <span className="font-mono tabular-nums text-[#F5C451] font-bold">
                 {todayQuestionsDone} / {currentMember.dailyQuestionTarget} ({targetPct}%)
               </span>
             </div>
-            <div className="w-full h-2 bg-[#060913] rounded-full overflow-hidden border border-[#1E293B]">
+            <div className="w-full h-2.5 bg-[#05080F] rounded-full overflow-hidden border border-white/10">
               <div
-                className="h-full bg-gradient-to-r from-[#2563EB] to-[#00E5FF] transition-all duration-300"
+                className="h-full bg-gradient-to-r from-[#F5C451] via-[#10B981] to-[#00E5FF] transition-all duration-300"
                 style={{ width: `${targetPct}%` }}
               />
             </div>
@@ -271,73 +292,76 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({
         </div>
       </div>
 
-      {/* Full-Width 4-Column KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[#0D1326] border border-[#1E293B] rounded-2xl p-5">
-          <div className="flex items-center justify-between text-xs text-[#94A3B8] mb-2">
-            <span>Total Earned Points</span>
-            <Trophy className="w-4 h-4 text-[#F59E0B]" />
+      {/* Responsive 2x2 Mobile / 4-Column Web KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-[#0D1326] border border-[#1E293B] rounded-2xl p-4 sm:p-5">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs text-[#94A3B8] mb-1.5">
+            <span>Total Points</span>
+            <Trophy className="w-4 h-4 text-[#F5C451] shrink-0" />
           </div>
-          <div className="text-2xl md:text-3xl font-bold font-mono tabular-nums text-white">
+          <div className="text-xl sm:text-3xl font-bold font-mono tabular-nums text-white">
             {currentMember.totalPoints.toLocaleString()}
           </div>
-          <div className="text-xs text-[#94A3B8] mt-1">
+          <div className="text-[11px] text-[#94A3B8] mt-1 truncate">
             +{config.pointsDailyReview} review · +{config.pointsStudySession} session
           </div>
         </div>
 
-        <div className="bg-[#0D1326] border border-[#1E293B] rounded-2xl p-5">
-          <div className="flex items-center justify-between text-xs text-[#94A3B8] mb-2">
-            <span>Questions Completed</span>
-            <Target className="w-4 h-4 text-[#00E5FF]" />
+        <div className="bg-[#0D1326] border border-[#1E293B] rounded-2xl p-4 sm:p-5">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs text-[#94A3B8] mb-1.5">
+            <span>Questions Solved</span>
+            <Target className="w-4 h-4 text-[#10B981] shrink-0" />
           </div>
-          <div className="text-2xl md:text-3xl font-bold font-mono tabular-nums text-white">
+          <div className="text-xl sm:text-3xl font-bold font-mono tabular-nums text-white">
             {currentMember.questionsCompleted.toLocaleString()}
           </div>
-          <div className="text-xs text-[#94A3B8] mt-1">
+          <div className="text-[11px] text-[#94A3B8] mt-1 truncate">
             Daily Target: {currentMember.dailyQuestionTarget} Qs
           </div>
         </div>
 
-        <div className="bg-[#0D1326] border border-[#1E293B] rounded-2xl p-5">
-          <div className="flex items-center justify-between text-xs text-[#94A3B8] mb-2">
-            <span>Current Consistency Streak</span>
-            <Flame className="w-4 h-4 text-[#F59E0B]" />
+        <div className="bg-[#0D1326] border border-[#1E293B] rounded-2xl p-4 sm:p-5">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs text-[#94A3B8] mb-1.5">
+            <span>Active Streak</span>
+            <Flame className="w-4 h-4 text-[#F5C451] shrink-0" />
           </div>
-          <div className="text-2xl md:text-3xl font-bold font-mono tabular-nums text-white">
+          <div className="text-xl sm:text-3xl font-bold font-mono tabular-nums text-white">
             {currentMember.currentStreak} {currentMember.currentStreak === 1 ? 'Day' : 'Days'}
           </div>
-          <div className="text-xs text-[#94A3B8] mt-1">
-            Personal Best: {currentMember.longestStreak} Days
+          <div className="text-[11px] text-[#94A3B8] mt-1 truncate">
+            Best: {currentMember.longestStreak} Days
           </div>
         </div>
 
-        <div className="bg-[#0D1326] border border-[#1E293B] rounded-2xl p-5">
-          <div className="flex items-center justify-between text-xs text-[#94A3B8] mb-2">
-            <span>Leaderboard Position</span>
-            <CheckCircle2 className="w-4 h-4 text-[#10B981]" />
+        <div className="bg-[#0D1326] border border-[#1E293B] rounded-2xl p-4 sm:p-5">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs text-[#94A3B8] mb-1.5">
+            <span>Squad Rank</span>
+            <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
           </div>
-          <div className="text-2xl md:text-3xl font-bold font-mono tabular-nums text-[#F59E0B]">
-            #{myRank} <span className="text-sm font-normal text-[#94A3B8]">of {approvedMembers.length}</span>
+          <div className="text-xl sm:text-3xl font-bold font-mono tabular-nums text-[#F5C451]">
+            #{myRank}{' '}
+            <span className="text-xs sm:text-sm font-normal text-[#94A3B8]">
+              of {approvedMembers.length}
+            </span>
           </div>
           <button
             onClick={() => onNavigate('leaderboard')}
-            className="text-xs text-[#00E5FF] hover:underline mt-1 inline-flex items-center gap-1 cursor-pointer"
+            className="text-[11px] sm:text-xs text-[#00E5FF] hover:underline mt-1 inline-flex items-center gap-1 cursor-pointer"
           >
-            <span>View Full Standings</span>
+            <span>Standings</span>
             <ArrowUpRight className="w-3 h-3" />
           </button>
         </div>
       </div>
 
       {/* Today's Motivational Tanglish Quote Banner */}
-      <div className="bg-gradient-to-r from-[#0D1326] via-[#131C38] to-[#0D1326] border border-[#1E293B] rounded-2xl p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-[#13192E] via-[#0F1926] to-[#0D1326] border border-[#F5C451]/30 rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-xl">
         <div className="space-y-1.5">
-          <div className="flex items-center gap-2 text-xs font-mono text-[#F59E0B]">
+          <div className="flex items-center gap-2 text-xs font-mono text-[#F5C451] font-bold">
             <Quote className="w-4 h-4" />
             <span>TODAY&apos;S TANGLISH MASS MOTIVATION</span>
           </div>
-          <p className="text-lg md:text-xl font-bold font-display text-white tracking-tight">
+          <p className="text-base sm:text-xl font-bold font-display text-white tracking-tight leading-snug">
             &ldquo;{todayQuote.text}&rdquo;
           </p>
           <p className="text-xs text-[#94A3B8]">
@@ -346,7 +370,7 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({
         </div>
         <button
           onClick={() => onNavigate('motivation')}
-          className="min-h-[42px] px-4 py-2 rounded-xl bg-[#060913] border border-[#1E293B] text-xs font-semibold text-[#00E5FF] hover:border-[#00E5FF] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="w-full md:w-auto min-h-[42px] px-4 py-2 rounded-xl bg-[#05080F] border border-[#F5C451]/35 text-xs font-semibold text-[#F5C451] hover:border-[#F5C451] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           Open Mass Motivation Engine
         </button>

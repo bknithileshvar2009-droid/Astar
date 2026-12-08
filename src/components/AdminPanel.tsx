@@ -24,6 +24,9 @@ import {
   Plus,
   AlertTriangle,
   Sliders,
+  Copy,
+  Check,
+  Share2,
 } from 'lucide-react';
 import {
   COMMUNITY_ID,
@@ -41,6 +44,7 @@ import {
   MotivationalQuote,
 } from '../types';
 import { getTodayDateString } from '../constants/quotes';
+import { AdminConfiguration } from './AdminConfiguration';
 
 interface AdminPanelProps {
   currentMember: MemberProfile;
@@ -64,19 +68,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [newInviteCode, setNewInviteCode] = useState('');
   const [newInviteName, setNewInviteName] = useState('');
-
-  // Config form state
-  const [cfgTitle, setCfgTitle] = useState(config.title);
-  const [cfgStart, setCfgStart] = useState(config.startDate.slice(0, 10));
-  const [cfgEnd, setCfgEnd] = useState(config.endDate.slice(0, 10));
-  const [cfgDailyHours, setCfgDailyHours] = useState(config.dailyGoalHours);
-  const [cfgGroupTarget, setCfgGroupTarget] = useState(config.groupQuestionTarget);
-  const [ptsReview, setPtsReview] = useState(config.pointsDailyReview);
-  const [ptsSession, setPtsSession] = useState(config.pointsStudySession);
-  const [ptsDailyTarget, setPtsDailyTarget] = useState(config.pointsDailyTarget);
-  const [ptsWeeklyTarget, setPtsWeeklyTarget] = useState(config.pointsWeeklyTarget);
-  const [ptsStreak7, setPtsStreak7] = useState(config.pointsStreak7);
-  const [configSavedMsg, setConfigSavedMsg] = useState<string | null>(null);
+  const [copiedInviteCode, setCopiedInviteCode] = useState<string | null>(null);
 
   // Announcement form state
   const [annTitle, setAnnTitle] = useState('');
@@ -153,32 +145,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       await deleteDoc(doc(db, 'invitations', code));
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `invitations/${code}`);
-    }
-  };
-
-  const handleSaveConfig = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setConfigSavedMsg(null);
-    try {
-      await setDoc(doc(db, 'config', 'marathon'), {
-        communityId: COMMUNITY_ID,
-        title: cfgTitle.trim().slice(0, 120) || 'ELITE STUDY MARATHON',
-        startDate: `${cfgStart}T00:00:00`,
-        endDate: `${cfgEnd}T23:59:59`,
-        dailyGoalHours: Math.max(1, Math.min(24, Number(cfgDailyHours) || 6)),
-        groupQuestionTarget: Math.max(10, Math.min(1000000, Number(cfgGroupTarget) || 5000)),
-        pointsDailyReview: Math.max(1, Math.min(1000, Number(ptsReview) || 10)),
-        pointsStudySession: Math.max(1, Math.min(1000, Number(ptsSession) || 15)),
-        pointsDailyTarget: Math.max(1, Math.min(1000, Number(ptsDailyTarget) || 25)),
-        pointsWeeklyTarget: Math.max(1, Math.min(5000, Number(ptsWeeklyTarget) || 50)),
-        pointsStreak7: Math.max(1, Math.min(5000, Number(ptsStreak7) || 30)),
-        timezone: config.timezone || 'Asia/Kolkata',
-        updatedBy: currentMember.uid,
-        updatedAt: serverTimestamp(),
-      });
-      setConfigSavedMsg('Marathon dates, targets, and scoring rules updated!');
-    } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, 'config/marathon');
     }
   };
 
@@ -408,13 +374,15 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </div>
         </div>
 
-        {/* Invitation Code Generator */}
+        {/* Invitation Code Generator & Share Invite Links */}
         <div className="lg:col-span-5 bg-[#0D1326] border border-[#1E293B] rounded-2xl p-6 space-y-4">
-          <div className="flex items-center gap-2">
-            <KeyRound className="w-5 h-5 text-[#F59E0B]" />
-            <h2 className="text-lg font-bold font-display text-white">
-              Private Friend Invitations
-            </h2>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <KeyRound className="w-5 h-5 text-[#F5C451]" />
+              <h2 className="text-lg font-bold font-display text-white">
+                Private Friend Invitations & Links
+              </h2>
+            </div>
           </div>
 
           <form onSubmit={handleCreateInvitation} className="space-y-3">
@@ -426,7 +394,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 onChange={(e) => setNewInviteCode(e.target.value.toUpperCase())}
                 placeholder="Code (e.g. ELITE-05)"
                 maxLength={32}
-                className="px-3 py-2 rounded-xl bg-[#060913] border border-[#1E293B] font-mono text-xs text-[#00E5FF]"
+                className="px-3 py-2 rounded-xl bg-[#060913] border border-[#1E293B] font-mono text-xs text-[#F5C451]"
               />
               <input
                 type="text"
@@ -440,180 +408,104 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </div>
             <button
               type="submit"
-              className="w-full min-h-[40px] px-4 py-2 rounded-xl bg-[#00E5FF] text-[#060913] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-r from-[#F5C451] to-[#EAB308] text-[#040711] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Issue Invitation Code</span>
             </button>
           </form>
 
-          <div className="divide-y divide-[#1E293B] max-h-60 overflow-y-auto">
-            {invitations.map((inv) => (
-              <div
-                key={inv.code}
-                className="py-2.5 flex items-center justify-between gap-2 text-xs"
-              >
-                <div>
-                  <span className="font-mono font-bold text-[#00E5FF]">{inv.code}</span>
-                  <span className="text-[#94A3B8]"> · {inv.invitedName}</span>
+          <div className="divide-y divide-[#1E293B] max-h-72 overflow-y-auto">
+            {invitations.map((inv) => {
+              const inviteUrl = `${window.location.origin}/?invite=${encodeURIComponent(
+                inv.code
+              )}`;
+              const isCopied = copiedInviteCode === inv.code;
+              return (
+                <div
+                  key={inv.code}
+                  className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                >
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono font-bold text-[#F5C451]">{inv.code}</span>
+                      <span className="text-[#94A3B8]">· {inv.invitedName}</span>
+                    </div>
+                    <p className="text-[11px] font-mono text-[#64748B] truncate max-w-[220px]">
+                      {inviteUrl}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(inviteUrl);
+                        setCopiedInviteCode(inv.code);
+                        setTimeout(() => setCopiedInviteCode(null), 2200);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-[#060913] border border-[#1E293B] hover:border-[#F5C451] text-[#F1F5F9] font-medium flex items-center gap-1 cursor-pointer"
+                      title="Copy Direct Invite Link"
+                    >
+                      {isCopied ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-[#10B981]" />
+                          <span className="text-[#10B981]">Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5 text-[#F5C451]" />
+                          <span>Copy Link</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const text = `Join our private MA² Elite Study Marathon (Target: 3rd March 2027)! Use invite code ${inv.code}: ${inviteUrl}`;
+                        if (navigator.share) {
+                          navigator
+                            .share({
+                              title: 'MA² Private Squad Invite',
+                              text,
+                              url: inviteUrl,
+                            })
+                            .catch(() => {});
+                        } else {
+                          navigator.clipboard?.writeText(text);
+                          setCopiedInviteCode(inv.code);
+                          setTimeout(() => setCopiedInviteCode(null), 2200);
+                        }
+                      }}
+                      className="p-1.5 rounded-lg bg-[#060913] border border-[#1E293B] hover:border-[#00E5FF] text-[#00E5FF] cursor-pointer"
+                      title="Share Invite Link"
+                    >
+                      <Share2 className="w-3.5 h-3.5" />
+                    </button>
+                    <span
+                      className={`font-mono text-[11px] px-1 ${
+                        inv.status === 'active' ? 'text-[#10B981]' : 'text-[#64748B]'
+                      }`}
+                    >
+                      {inv.status.toUpperCase()}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRevokeInvite(inv.code)}
+                      className="p-1 text-[#64748B] hover:text-[#EF4444] cursor-pointer"
+                      title="Delete Invite"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`font-mono ${
-                      inv.status === 'active' ? 'text-[#10B981]' : 'text-[#64748B]'
-                    }`}
-                  >
-                    {inv.status.toUpperCase()}
-                  </span>
-                  <button
-                    onClick={() => handleRevokeInvite(inv.code)}
-                    className="p-1 text-[#64748B] hover:text-[#EF4444] cursor-pointer"
-                    title="Delete Invite"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>
 
-      {/* 2. Marathon Dates, Targets & Configurable Point Rules */}
-      <form
-        onSubmit={handleSaveConfig}
-        className="bg-[#0D1326] border border-[#1E293B] rounded-2xl p-6 space-y-5"
-      >
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Settings className="w-5 h-5 text-[#00E5FF]" />
-            <h2 className="text-lg font-bold font-display text-white">
-              Marathon Dates, Group Targets & Scoring Rules
-            </h2>
-          </div>
-          {configSavedMsg && (
-            <span className="text-xs text-[#10B981] font-medium">{configSavedMsg}</span>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-          <div className="md:col-span-2">
-            <label className="block text-xs text-[#94A3B8] mb-1">Marathon Title</label>
-            <input
-              type="text"
-              value={cfgTitle}
-              onChange={(e) => setCfgTitle(e.target.value)}
-              maxLength={120}
-              className="w-full px-3.5 py-2 rounded-xl bg-[#060913] border border-[#1E293B] text-xs text-white"
-            />
-          </div>
-          <div>
-            <label className="block text-xs text-[#94A3B8] mb-1">Start Date</label>
-            <input
-              type="date"
-              value={cfgStart}
-              onChange={(e) => setCfgStart(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-xl bg-[#060913] border border-[#1E293B] font-mono text-xs text-white"
-            />
-          </div>
-          <div>
-            <label className="block text-xs text-[#94A3B8] mb-1">End Date</label>
-            <input
-              type="date"
-              value={cfgEnd}
-              onChange={(e) => setCfgEnd(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-xl bg-[#060913] border border-[#1E293B] font-mono text-xs text-white"
-            />
-          </div>
-          <div>
-            <label className="block text-xs text-[#94A3B8] mb-1">
-              Group Question Target
-            </label>
-            <input
-              type="number"
-              value={cfgGroupTarget}
-              onChange={(e) => setCfgGroupTarget(Number(e.target.value))}
-              className="w-full px-3.5 py-2 rounded-xl bg-[#060913] border border-[#1E293B] font-mono text-xs text-white"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 pt-2 border-t border-[#1E293B]">
-          <div>
-            <label className="block text-[11px] text-[#94A3B8] mb-1">
-              Daily Goal Hours
-            </label>
-            <input
-              type="number"
-              value={cfgDailyHours}
-              onChange={(e) => setCfgDailyHours(Number(e.target.value))}
-              className="w-full px-3 py-2 rounded-xl bg-[#060913] border border-[#1E293B] font-mono text-xs text-white"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] text-[#94A3B8] mb-1">
-              Daily Review Pts
-            </label>
-            <input
-              type="number"
-              value={ptsReview}
-              onChange={(e) => setPtsReview(Number(e.target.value))}
-              className="w-full px-3 py-2 rounded-xl bg-[#060913] border border-[#1E293B] font-mono text-xs text-[#00E5FF]"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] text-[#94A3B8] mb-1">
-              Study Session Pts
-            </label>
-            <input
-              type="number"
-              value={ptsSession}
-              onChange={(e) => setPtsSession(Number(e.target.value))}
-              className="w-full px-3 py-2 rounded-xl bg-[#060913] border border-[#1E293B] font-mono text-xs text-[#00E5FF]"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] text-[#94A3B8] mb-1">
-              Daily Target Pts
-            </label>
-            <input
-              type="number"
-              value={ptsDailyTarget}
-              onChange={(e) => setPtsDailyTarget(Number(e.target.value))}
-              className="w-full px-3 py-2 rounded-xl bg-[#060913] border border-[#1E293B] font-mono text-xs text-[#00E5FF]"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] text-[#94A3B8] mb-1">
-              Weekly Target Pts
-            </label>
-            <input
-              type="number"
-              value={ptsWeeklyTarget}
-              onChange={(e) => setPtsWeeklyTarget(Number(e.target.value))}
-              className="w-full px-3 py-2 rounded-xl bg-[#060913] border border-[#1E293B] font-mono text-xs text-[#00E5FF]"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] text-[#94A3B8] mb-1">
-              7-Day Streak Pts
-            </label>
-            <input
-              type="number"
-              value={ptsStreak7}
-              onChange={(e) => setPtsStreak7(Number(e.target.value))}
-              className="w-full px-3 py-2 rounded-xl bg-[#060913] border border-[#1E293B] font-mono text-xs text-[#F59E0B]"
-            />
-          </div>
-        </div>
-
-        <button
-          type="submit"
-          className="min-h-[42px] px-5 py-2.5 rounded-xl bg-[#00E5FF] text-[#060913] font-bold text-xs hover:bg-[#00E5FF]/90 transition-colors cursor-pointer"
-        >
-          Save Marathon Configuration & Scoring Rules
-        </button>
-      </form>
+      {/* 2. AdminConfiguration: Global Marathon Point Multipliers & Daily Goal Requirements */}
+      <AdminConfiguration currentMember={currentMember} config={config} />
 
       {/* 3. Point Correction / Moderation & Publish Announcements */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

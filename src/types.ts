@@ -43,6 +43,8 @@ export interface MarathonConfig {
   startDate: string;
   endDate: string;
   dailyGoalHours: number;
+  dailyGoalQuestions?: number;
+  pointMultiplier?: number;
   groupQuestionTarget: number;
   pointsDailyReview: number;
   pointsStudySession: number;

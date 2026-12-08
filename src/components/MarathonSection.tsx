@@ -15,7 +15,12 @@ import {
   MemberProfile,
   TimetableSession,
 } from '../types';
-import { GENERATED_ASSETS, getTodayDateString } from '../constants/quotes';
+import {
+  GENERATED_ASSETS,
+  getTodayDateString,
+  TARGET_EXAM_DATE_ISO,
+  TARGET_EXAM_LABEL,
+} from '../constants/quotes';
 
 interface MarathonSectionProps {
   currentMember: MemberProfile;
@@ -42,8 +47,14 @@ export const MarathonSection: React.FC<MarathonSectionProps> = ({
     return () => clearInterval(timer);
   }, []);
 
+  const effectiveEndDate =
+    !config.endDate || config.endDate.startsWith('2027-01-15')
+      ? TARGET_EXAM_DATE_ISO
+      : config.endDate;
+
   const startMs = new Date(config.startDate).getTime() || Date.now() - 7 * 86400000;
-  const endMs = new Date(config.endDate).getTime() || Date.now() + 30 * 86400000;
+  const endMs =
+    new Date(effectiveEndDate).getTime() || new Date(TARGET_EXAM_DATE_ISO).getTime();
   const totalDurationMs = Math.max(1, endMs - startMs);
   const elapsedMs = Math.min(totalDurationMs, Math.max(0, nowMs - startMs));
   const remainingMs = Math.max(0, endMs - nowMs);
@@ -149,57 +160,58 @@ export const MarathonSection: React.FC<MarathonSectionProps> = ({
   const reachedMilestones = milestones.filter((m) => m.current >= m.target);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8">
       {/* Header & Live Marathon Telemetry */}
-      <div className="bg-[#0D1326] border border-[#1E293B] rounded-3xl p-6 md:p-10 space-y-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-gradient-to-br from-[#141A2E] via-[#0B1020] to-[#060913] border border-[#F5C451]/40 rounded-2xl sm:rounded-3xl p-5 sm:p-8 md:p-10 space-y-6 sm:space-y-8 shadow-2xl">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
           <div className="space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-mono text-[#00E5FF]">
-              <Flag className="w-4 h-4" />
+            <div className="flex items-center gap-2 text-[11px] sm:text-xs font-mono text-[#F5C451] font-bold">
+              <Flag className="w-4 h-4 shrink-0" />
               <span>
-                {config.startDate.slice(0, 10)} TO {config.endDate.slice(0, 10)} ·{' '}
-                {config.timezone}
+                TARGET DEADLINE: {TARGET_EXAM_LABEL.toUpperCase()} ({effectiveEndDate.slice(0, 10)})
               </span>
             </div>
-            <h1 className="text-2xl md:text-4xl font-extrabold font-display text-white">
-              {config.title}
+            <h1 className="text-xl sm:text-3xl md:text-4xl font-extrabold font-display text-white">
+              MA² Countdown to {TARGET_EXAM_LABEL}
             </h1>
           </div>
 
           <button
             onClick={triggerCelebration}
-            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/40 text-[#F59E0B] text-xs font-bold hover:bg-[#F59E0B]/25 transition-colors flex items-center gap-2 self-start cursor-pointer"
+            className="w-full sm:w-auto min-h-[42px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#F5C451] to-[#EAB308] text-[#05080F] text-xs font-bold hover:opacity-95 transition-opacity flex items-center justify-center gap-2 cursor-pointer shrink-0 shadow-md"
           >
             <Sparkles className="w-4 h-4" />
             <span>Celebrate Milestone</span>
           </button>
         </div>
 
-        {/* Big Countdown Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="bg-[#060913] border border-[#1E293B] rounded-2xl p-6 text-center">
-            <div className="text-4xl md:text-6xl font-extrabold font-mono tabular-nums text-[#00E5FF]">
+        {/* Big Countdown Grid (Mobile 2x2 / Web 4-Col) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+          <div className="bg-[#05080F] border border-[#F5C451]/45 rounded-2xl p-4 sm:p-6 text-center">
+            <div className="text-3xl sm:text-5xl md:text-6xl font-extrabold font-mono tabular-nums text-[#F5C451]">
               {String(days).padStart(2, '0')}
             </div>
-            <div className="text-xs font-mono text-[#94A3B8] mt-2">DAYS REMAINING</div>
+            <div className="text-[11px] font-mono text-[#CBD5E1] mt-1.5">
+              DAYS TO 3 MAR 2027
+            </div>
           </div>
-          <div className="bg-[#060913] border border-[#1E293B] rounded-2xl p-6 text-center">
-            <div className="text-4xl md:text-6xl font-extrabold font-mono tabular-nums text-white">
+          <div className="bg-[#05080F] border border-white/15 rounded-2xl p-4 sm:p-6 text-center">
+            <div className="text-3xl sm:text-5xl md:text-6xl font-extrabold font-mono tabular-nums text-white">
               {String(hours).padStart(2, '0')}
             </div>
-            <div className="text-xs font-mono text-[#94A3B8] mt-2">HOURS</div>
+            <div className="text-[11px] font-mono text-[#94A3B8] mt-1.5">HOURS</div>
           </div>
-          <div className="bg-[#060913] border border-[#1E293B] rounded-2xl p-6 text-center">
-            <div className="text-4xl md:text-6xl font-extrabold font-mono tabular-nums text-white">
+          <div className="bg-[#05080F] border border-white/15 rounded-2xl p-4 sm:p-6 text-center">
+            <div className="text-3xl sm:text-5xl md:text-6xl font-extrabold font-mono tabular-nums text-white">
               {String(minutes).padStart(2, '0')}
             </div>
-            <div className="text-xs font-mono text-[#94A3B8] mt-2">MINUTES</div>
+            <div className="text-[11px] font-mono text-[#94A3B8] mt-1.5">MINUTES</div>
           </div>
-          <div className="bg-[#060913] border border-[#1E293B] rounded-2xl p-6 text-center">
-            <div className="text-4xl md:text-6xl font-extrabold font-mono tabular-nums text-[#F59E0B]">
+          <div className="bg-[#05080F] border border-[#10B981]/45 rounded-2xl p-4 sm:p-6 text-center">
+            <div className="text-3xl sm:text-5xl md:text-6xl font-extrabold font-mono tabular-nums text-[#10B981]">
               {String(seconds).padStart(2, '0')}
             </div>
-            <div className="text-xs font-mono text-[#94A3B8] mt-2">SECONDS</div>
+            <div className="text-[11px] font-mono text-[#CBD5E1] mt-1.5">SECONDS</div>
           </div>
         </div>
 
