@@ -1,0 +1,6 @@
+{
+  "name": "Elite Study Marathon",
+  "description": "A private, competitive, and motivational student study marathon community with live countdowns, shared real-time timetables, daily reviews, leaderboards, and Tanglish mass motivation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

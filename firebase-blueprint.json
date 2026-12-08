@@ -1,0 +1,394 @@
+{
+  "entities": {
+    "MemberProfile": {
+      "title": "MemberProfile",
+      "description": "Public community profile and competitive telemetry for an Elite Study Marathon member (PII isolated).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "communityId": { "type": "string", "enum": ["elite-marathon"], "maxLength": 32 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 50 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["owner", "member"], "maxLength": 16 },
+        "status": { "type": "string", "enum": ["approved", "pending", "suspended", "rejected"], "maxLength": 16 },
+        "inviteCodeUsed": { "type": "string", "maxLength": 64 },
+        "totalPoints": { "type": "number" },
+        "questionsCompleted": { "type": "number" },
+        "studyHoursTotal": { "type": "number" },
+        "currentStreak": { "type": "number" },
+        "longestStreak": { "type": "number" },
+        "lastReviewDate": { "type": "string", "maxLength": 20 },
+        "dailyQuestionTarget": { "type": "number" },
+        "weeklyQuestionTarget": { "type": "number" },
+        "focusSessionsCompleted": { "type": "number" },
+        "activeStudySubject": { "type": "string", "maxLength": 80 },
+        "isStudyingNow": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "communityId",
+        "username",
+        "avatarUrl",
+        "role",
+        "status",
+        "inviteCodeUsed",
+        "totalPoints",
+        "questionsCompleted",
+        "studyHoursTotal",
+        "currentStreak",
+        "longestStreak",
+        "lastReviewDate",
+        "dailyQuestionTarget",
+        "weeklyQuestionTarget",
+        "focusSessionsCompleted",
+        "activeStudySubject",
+        "isStudyingNow",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII storage for member email and private metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "Invitation": {
+      "title": "Invitation",
+      "description": "Owner-issued private invitation code for 3-4 study group friends.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "communityId": { "type": "string", "enum": ["elite-marathon"], "maxLength": 32 },
+        "invitedName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "status": { "type": "string", "enum": ["active", "used", "revoked"], "maxLength": 16 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "usedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "communityId", "invitedName", "status", "createdBy", "usedByUid", "createdAt", "updatedAt"]
+    },
+    "MarathonConfig": {
+      "title": "MarathonConfig",
+      "description": "Shared marathon dates, targets, and owner-configurable point rules.",
+      "type": "object",
+      "properties": {
+        "communityId": { "type": "string", "enum": ["elite-marathon"], "maxLength": 32 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "startDate": { "type": "string", "maxLength": 40 },
+        "endDate": { "type": "string", "maxLength": 40 },
+        "dailyGoalHours": { "type": "number" },
+        "groupQuestionTarget": { "type": "number" },
+        "pointsDailyReview": { "type": "number" },
+        "pointsStudySession": { "type": "number" },
+        "pointsDailyTarget": { "type": "number" },
+        "pointsWeeklyTarget": { "type": "number" },
+        "pointsStreak7": { "type": "number" },
+        "timezone": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "communityId",
+        "title",
+        "startDate",
+        "endDate",
+        "dailyGoalHours",
+        "groupQuestionTarget",
+        "pointsDailyReview",
+        "pointsStudySession",
+        "pointsDailyTarget",
+        "pointsWeeklyTarget",
+        "pointsStreak7",
+        "timezone",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "TimetableSession": {
+      "title": "TimetableSession",
+      "description": "Collaborative real-time study session in the common shared timetable.",
+      "type": "object",
+      "properties": {
+        "communityId": { "type": "string", "enum": ["elite-marathon"], "maxLength": 32 },
+        "date": { "type": "string", "maxLength": 20 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "startTime": { "type": "string", "maxLength": 16 },
+        "endTime": { "type": "string", "maxLength": 16 },
+        "description": { "type": "string", "maxLength": 400 },
+        "assignedTo": { "type": "string", "maxLength": 128 },
+        "assignedToName": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["pending", "completed", "missed"], "maxLength": 16 },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 60 },
+        "lastEditedByUid": { "type": "string", "maxLength": 128 },
+        "lastEditedByName": { "type": "string", "maxLength": 60 },
+        "version": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "communityId",
+        "date",
+        "subject",
+        "topic",
+        "startTime",
+        "endTime",
+        "description",
+        "assignedTo",
+        "assignedToName",
+        "status",
+        "createdByUid",
+        "createdByName",
+        "lastEditedByUid",
+        "lastEditedByName",
+        "version",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TimetableHistory": {
+      "title": "TimetableHistory",
+      "description": "Audit log of shared timetable edits.",
+      "type": "object",
+      "properties": {
+        "communityId": { "type": "string", "enum": ["elite-marathon"], "maxLength": 32 },
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "sessionTopic": { "type": "string", "maxLength": 140 },
+        "action": { "type": "string", "enum": ["created", "updated", "status_changed", "deleted"], "maxLength": 24 },
+        "editorUid": { "type": "string", "maxLength": 128 },
+        "editorName": { "type": "string", "maxLength": 60 },
+        "summary": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["communityId", "sessionId", "sessionTopic", "action", "editorUid", "editorName", "summary", "createdAt"]
+    },
+    "DailyReview": {
+      "title": "DailyReview",
+      "description": "Permanent end-of-day study review submitted by a member.",
+      "type": "object",
+      "properties": {
+        "communityId": { "type": "string", "enum": ["elite-marathon"], "maxLength": 32 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 50 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "date": { "type": "string", "maxLength": 20 },
+        "questionsCompleted": { "type": "number" },
+        "subjectsStudied": { "type": "array" },
+        "studyHours": { "type": "number" },
+        "completedTimetable": { "type": "boolean" },
+        "achievements": { "type": "string", "maxLength": 500 },
+        "tomorrowTarget": { "type": "string", "maxLength": 500 },
+        "productivityRating": { "type": "number" },
+        "pointsAwarded": { "type": "number" },
+        "flaggedByAdmin": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "communityId",
+        "uid",
+        "username",
+        "avatarUrl",
+        "date",
+        "questionsCompleted",
+        "subjectsStudied",
+        "studyHours",
+        "completedTimetable",
+        "achievements",
+        "tomorrowTarget",
+        "productivityRating",
+        "pointsAwarded",
+        "flaggedByAdmin",
+        "createdAt"
+      ]
+    },
+    "PointTransaction": {
+      "title": "PointTransaction",
+      "description": "Immutable transaction record for awarded or adjusted marathon points.",
+      "type": "object",
+      "properties": {
+        "communityId": { "type": "string", "enum": ["elite-marathon"], "maxLength": 32 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 50 },
+        "reason": { "type": "string", "maxLength": 200 },
+        "category": {
+          "type": "string",
+          "enum": ["daily_review", "study_session", "daily_target", "weekly_target", "streak_bonus", "challenge", "admin_adjustment"],
+          "maxLength": 32
+        },
+        "points": { "type": "number" },
+        "date": { "type": "string", "maxLength": 20 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["communityId", "uid", "username", "reason", "category", "points", "date", "actorUid", "createdAt"]
+    },
+    "ActivityEvent": {
+      "title": "ActivityEvent",
+      "description": "Friends Activity Wall event with positive reaction counters.",
+      "type": "object",
+      "properties": {
+        "communityId": { "type": "string", "enum": ["elite-marathon"], "maxLength": 32 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 50 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "type": { "type": "string", "enum": ["questions", "timetable", "streak", "record", "review", "challenge", "focus"], "maxLength": 24 },
+        "message": { "type": "string", "maxLength": 300 },
+        "pointsEarned": { "type": "number" },
+        "fireCount": { "type": "number" },
+        "clapCount": { "type": "number" },
+        "trophyCount": { "type": "number" },
+        "motivationCount": { "type": "number" },
+        "lastReactedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "communityId",
+        "uid",
+        "username",
+        "avatarUrl",
+        "type",
+        "message",
+        "pointsEarned",
+        "fireCount",
+        "clapCount",
+        "trophyCount",
+        "motivationCount",
+        "lastReactedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MotivationalQuote": {
+      "title": "MotivationalQuote",
+      "description": "Original Tanglish Mass Motivation quote submitted by members and approved by the owner.",
+      "type": "object",
+      "properties": {
+        "communityId": { "type": "string", "enum": ["elite-marathon"], "maxLength": 32 },
+        "text": { "type": "string", "minLength": 5, "maxLength": 320 },
+        "category": { "type": "string", "enum": ["daily", "exam", "comeback", "group"], "maxLength": 24 },
+        "authorUid": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["approved", "pending"], "maxLength": 16 },
+        "likesCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["communityId", "text", "category", "authorUid", "authorName", "status", "likesCount", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Group Notice Board announcement published by the owner.",
+      "type": "object",
+      "properties": {
+        "communityId": { "type": "string", "enum": ["elite-marathon"], "maxLength": 32 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "content": { "type": "string", "minLength": 2, "maxLength": 800 },
+        "priority": { "type": "string", "enum": ["normal", "exam", "urgent"], "maxLength": 16 },
+        "targetMetric": { "type": "string", "maxLength": 120 },
+        "authorUid": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["communityId", "title", "content", "priority", "targetMetric", "authorUid", "authorName", "createdAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Real-time Notification Centre alert for timetable changes, streak milestones, and leaderboard moves.",
+      "type": "object",
+      "properties": {
+        "communityId": { "type": "string", "enum": ["elite-marathon"], "maxLength": 32 },
+        "targetUid": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["timetable", "review", "streak", "achievement", "leaderboard", "announcement"], "maxLength": 24 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 320 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["communityId", "targetUid", "type", "title", "body", "actorUid", "actorName", "createdAt"]
+    },
+    "PersonalGoal": {
+      "title": "PersonalGoal",
+      "description": "Member's personal daily/weekly target or custom academic milestone.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "category": { "type": "string", "enum": ["daily", "weekly", "milestone"], "maxLength": 24 },
+        "targetValue": { "type": "number" },
+        "currentValue": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 32 },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "category", "targetValue", "currentValue", "unit", "dueDate", "completed", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/members/{uid}": {
+      "schema": { "$ref": "#/entities/MemberProfile" },
+      "description": "Public community profiles and stats for marathon members."
+    },
+    "/users_private/{uid}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII document storing user email."
+    },
+    "/invitations/{inviteCode}": {
+      "schema": { "$ref": "#/entities/Invitation" },
+      "description": "Invitation codes created by the owner for friends."
+    },
+    "/config/{configId}": {
+      "schema": { "$ref": "#/entities/MarathonConfig" },
+      "description": "Global study marathon dates, targets, and point values."
+    },
+    "/timetable_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/TimetableSession" },
+      "description": "Shared real-time study sessions."
+    },
+    "/timetable_history/{historyId}": {
+      "schema": { "$ref": "#/entities/TimetableHistory" },
+      "description": "Change log of timetable edits."
+    },
+    "/daily_reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/DailyReview" },
+      "description": "End-of-day study reviews submitted by members."
+    },
+    "/point_transactions/{txId}": {
+      "schema": { "$ref": "#/entities/PointTransaction" },
+      "description": "Audit log of all points earned or adjusted."
+    },
+    "/activity_feed/{activityId}": {
+      "schema": { "$ref": "#/entities/ActivityEvent" },
+      "description": "Friends activity wall and reactions."
+    },
+    "/quotes/{quoteId}": {
+      "schema": { "$ref": "#/entities/MotivationalQuote" },
+      "description": "Tanglish Mass Motivation quotes."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Owner notice board announcements."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "Real-time notifications for timetable, reviews, streaks, and leaderboard updates."
+    },
+    "/personal_goals/{goalId}": {
+      "schema": { "$ref": "#/entities/PersonalGoal" },
+      "description": "Individual academic targets and milestones."
+    }
+  }
+}

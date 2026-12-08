@@ -1,0 +1,617 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 & Phase 4.1: Global Safety Net (Default-Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'kmmbabu@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isApprovedMember() {
+      return isSignedIn() && (
+        isAdmin() || (
+          exists(/databases/$(database)/documents/members/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/members/$(request.auth.uid)).data.status == 'approved'
+        )
+      );
+    }
+
+    // Validation Blueprints (Pillar 2)
+    function isValidMemberProfile(data) {
+      return data.keys().hasAll([
+        'uid', 'communityId', 'username', 'avatarUrl', 'role', 'status',
+        'inviteCodeUsed', 'totalPoints', 'questionsCompleted', 'studyHoursTotal',
+        'currentStreak', 'longestStreak', 'lastReviewDate', 'dailyQuestionTarget',
+        'weeklyQuestionTarget', 'focusSessionsCompleted', 'activeStudySubject',
+        'isStudyingNow', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'communityId', 'username', 'avatarUrl', 'role', 'status',
+        'inviteCodeUsed', 'totalPoints', 'questionsCompleted', 'studyHoursTotal',
+        'currentStreak', 'longestStreak', 'lastReviewDate', 'dailyQuestionTarget',
+        'weeklyQuestionTarget', 'focusSessionsCompleted', 'activeStudySubject',
+        'isStudyingNow', 'createdAt', 'updatedAt'
+      ]) &&
+      data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.communityId == 'elite-marathon' &&
+      data.username is string && data.username.size() >= 2 && data.username.size() <= 50 &&
+      data.avatarUrl is string && data.avatarUrl.size() <= 500 &&
+      data.role is string && (data.role == 'owner' || data.role == 'member') &&
+      data.status is string && (data.status == 'approved' || data.status == 'pending' || data.status == 'suspended' || data.status == 'rejected') &&
+      data.inviteCodeUsed is string && data.inviteCodeUsed.size() >= 1 && data.inviteCodeUsed.size() <= 64 &&
+      data.totalPoints is number && data.totalPoints >= 0 && data.totalPoints <= 1000000 &&
+      data.questionsCompleted is number && data.questionsCompleted >= 0 && data.questionsCompleted <= 1000000 &&
+      data.studyHoursTotal is number && data.studyHoursTotal >= 0 && data.studyHoursTotal <= 100000 &&
+      data.currentStreak is number && data.currentStreak >= 0 && data.currentStreak <= 3650 &&
+      data.longestStreak is number && data.longestStreak >= 0 && data.longestStreak <= 3650 &&
+      data.lastReviewDate is string && data.lastReviewDate.size() <= 20 &&
+      data.dailyQuestionTarget is number && data.dailyQuestionTarget >= 1 && data.dailyQuestionTarget <= 5000 &&
+      data.weeklyQuestionTarget is number && data.weeklyQuestionTarget >= 1 && data.weeklyQuestionTarget <= 35000 &&
+      data.focusSessionsCompleted is number && data.focusSessionsCompleted >= 0 && data.focusSessionsCompleted <= 100000 &&
+      data.activeStudySubject is string && data.activeStudySubject.size() <= 80 &&
+      data.isStudyingNow is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+      data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
+      data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidInvitation(data) {
+      return data.keys().hasAll(['code', 'communityId', 'invitedName', 'status', 'createdBy', 'usedByUid', 'createdAt', 'updatedAt']) &&
+      data.keys().hasOnly(['code', 'communityId', 'invitedName', 'status', 'createdBy', 'usedByUid', 'createdAt', 'updatedAt']) &&
+      data.code is string && data.code.size() >= 3 && data.code.size() <= 64 && data.code.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.communityId == 'elite-marathon' &&
+      data.invitedName is string && data.invitedName.size() >= 1 && data.invitedName.size() <= 60 &&
+      data.status is string && (data.status == 'active' || data.status == 'used' || data.status == 'revoked') &&
+      data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+      data.usedByUid is string && data.usedByUid.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidMarathonConfig(data) {
+      return data.keys().hasAll([
+        'communityId', 'title', 'startDate', 'endDate', 'dailyGoalHours',
+        'groupQuestionTarget', 'pointsDailyReview', 'pointsStudySession',
+        'pointsDailyTarget', 'pointsWeeklyTarget', 'pointsStreak7',
+        'timezone', 'updatedBy', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'communityId', 'title', 'startDate', 'endDate', 'dailyGoalHours',
+        'groupQuestionTarget', 'pointsDailyReview', 'pointsStudySession',
+        'pointsDailyTarget', 'pointsWeeklyTarget', 'pointsStreak7',
+        'timezone', 'updatedBy', 'updatedAt'
+      ]) &&
+      data.communityId == 'elite-marathon' &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+      data.startDate is string && data.startDate.size() >= 8 && data.startDate.size() <= 40 &&
+      data.endDate is string && data.endDate.size() >= 8 && data.endDate.size() <= 40 &&
+      data.dailyGoalHours is number && data.dailyGoalHours >= 1 && data.dailyGoalHours <= 24 &&
+      data.groupQuestionTarget is number && data.groupQuestionTarget >= 10 && data.groupQuestionTarget <= 1000000 &&
+      data.pointsDailyReview is number && data.pointsDailyReview >= 1 && data.pointsDailyReview <= 1000 &&
+      data.pointsStudySession is number && data.pointsStudySession >= 1 && data.pointsStudySession <= 1000 &&
+      data.pointsDailyTarget is number && data.pointsDailyTarget >= 1 && data.pointsDailyTarget <= 1000 &&
+      data.pointsWeeklyTarget is number && data.pointsWeeklyTarget >= 1 && data.pointsWeeklyTarget <= 5000 &&
+      data.pointsStreak7 is number && data.pointsStreak7 >= 1 && data.pointsStreak7 <= 5000 &&
+      data.timezone is string && data.timezone.size() >= 2 && data.timezone.size() <= 64 &&
+      data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidTimetableSession(data) {
+      return data.keys().hasAll([
+        'communityId', 'date', 'subject', 'topic', 'startTime', 'endTime',
+        'description', 'assignedTo', 'assignedToName', 'status',
+        'createdByUid', 'createdByName', 'lastEditedByUid', 'lastEditedByName',
+        'version', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'communityId', 'date', 'subject', 'topic', 'startTime', 'endTime',
+        'description', 'assignedTo', 'assignedToName', 'status',
+        'createdByUid', 'createdByName', 'lastEditedByUid', 'lastEditedByName',
+        'version', 'createdAt', 'updatedAt'
+      ]) &&
+      data.communityId == 'elite-marathon' &&
+      data.date is string && data.date.size() >= 8 && data.date.size() <= 20 &&
+      data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80 &&
+      data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 140 &&
+      data.startTime is string && data.startTime.size() >= 3 && data.startTime.size() <= 16 &&
+      data.endTime is string && data.endTime.size() >= 3 && data.endTime.size() <= 16 &&
+      data.description is string && data.description.size() <= 400 &&
+      data.assignedTo is string && data.assignedTo.size() >= 1 && data.assignedTo.size() <= 128 &&
+      data.assignedToName is string && data.assignedToName.size() >= 1 && data.assignedToName.size() <= 60 &&
+      data.status is string && (data.status == 'pending' || data.status == 'completed' || data.status == 'missed') &&
+      data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+      data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 60 &&
+      data.lastEditedByUid is string && data.lastEditedByUid.size() >= 1 && data.lastEditedByUid.size() <= 128 &&
+      data.lastEditedByName is string && data.lastEditedByName.size() >= 1 && data.lastEditedByName.size() <= 60 &&
+      data.version is number && data.version >= 1 && data.version <= 100000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidTimetableHistory(data) {
+      return data.keys().hasAll([
+        'communityId', 'sessionId', 'sessionTopic', 'action',
+        'editorUid', 'editorName', 'summary', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'communityId', 'sessionId', 'sessionTopic', 'action',
+        'editorUid', 'editorName', 'summary', 'createdAt'
+      ]) &&
+      data.communityId == 'elite-marathon' &&
+      data.sessionId is string && data.sessionId.size() >= 1 && data.sessionId.size() <= 128 &&
+      data.sessionTopic is string && data.sessionTopic.size() >= 1 && data.sessionTopic.size() <= 140 &&
+      data.action is string && (data.action == 'created' || data.action == 'updated' || data.action == 'status_changed' || data.action == 'deleted') &&
+      data.editorUid is string && data.editorUid.size() >= 1 && data.editorUid.size() <= 128 &&
+      data.editorName is string && data.editorName.size() >= 1 && data.editorName.size() <= 60 &&
+      data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidDailyReview(data) {
+      return data.keys().hasAll([
+        'communityId', 'uid', 'username', 'avatarUrl', 'date',
+        'questionsCompleted', 'subjectsStudied', 'studyHours',
+        'completedTimetable', 'achievements', 'tomorrowTarget',
+        'productivityRating', 'pointsAwarded', 'flaggedByAdmin', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'communityId', 'uid', 'username', 'avatarUrl', 'date',
+        'questionsCompleted', 'subjectsStudied', 'studyHours',
+        'completedTimetable', 'achievements', 'tomorrowTarget',
+        'productivityRating', 'pointsAwarded', 'flaggedByAdmin', 'createdAt'
+      ]) &&
+      data.communityId == 'elite-marathon' &&
+      data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.username is string && data.username.size() >= 2 && data.username.size() <= 50 &&
+      data.avatarUrl is string && data.avatarUrl.size() <= 500 &&
+      data.date is string && data.date.size() >= 8 && data.date.size() <= 20 &&
+      data.questionsCompleted is number && data.questionsCompleted >= 0 && data.questionsCompleted <= 5000 &&
+      data.subjectsStudied is list && data.subjectsStudied.size() >= 1 && data.subjectsStudied.size() <= 10 &&
+      data.subjectsStudied[0] is string && data.subjectsStudied[0].size() <= 80 &&
+      data.studyHours is number && data.studyHours >= 0 && data.studyHours <= 24 &&
+      data.completedTimetable is bool &&
+      data.achievements is string && data.achievements.size() >= 1 && data.achievements.size() <= 500 &&
+      data.tomorrowTarget is string && data.tomorrowTarget.size() >= 1 && data.tomorrowTarget.size() <= 500 &&
+      data.productivityRating is number && data.productivityRating >= 1 && data.productivityRating <= 10 &&
+      data.pointsAwarded is number && data.pointsAwarded >= 0 && data.pointsAwarded <= 5000 &&
+      data.flaggedByAdmin is bool &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidPointTransaction(data) {
+      return data.keys().hasAll([
+        'communityId', 'uid', 'username', 'reason', 'category',
+        'points', 'date', 'actorUid', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'communityId', 'uid', 'username', 'reason', 'category',
+        'points', 'date', 'actorUid', 'createdAt'
+      ]) &&
+      data.communityId == 'elite-marathon' &&
+      data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.username is string && data.username.size() >= 2 && data.username.size() <= 50 &&
+      data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 200 &&
+      data.category is string && (
+        data.category == 'daily_review' || data.category == 'study_session' ||
+        data.category == 'daily_target' || data.category == 'weekly_target' ||
+        data.category == 'streak_bonus' || data.category == 'challenge' ||
+        data.category == 'admin_adjustment'
+      ) &&
+      data.points is number && data.points >= -50000 && data.points <= 50000 &&
+      data.date is string && data.date.size() >= 8 && data.date.size() <= 20 &&
+      data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidActivityEvent(data) {
+      return data.keys().hasAll([
+        'communityId', 'uid', 'username', 'avatarUrl', 'type', 'message',
+        'pointsEarned', 'fireCount', 'clapCount', 'trophyCount',
+        'motivationCount', 'lastReactedByUid', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'communityId', 'uid', 'username', 'avatarUrl', 'type', 'message',
+        'pointsEarned', 'fireCount', 'clapCount', 'trophyCount',
+        'motivationCount', 'lastReactedByUid', 'createdAt', 'updatedAt'
+      ]) &&
+      data.communityId == 'elite-marathon' &&
+      data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+      data.username is string && data.username.size() >= 2 && data.username.size() <= 50 &&
+      data.avatarUrl is string && data.avatarUrl.size() <= 500 &&
+      data.type is string && (
+        data.type == 'questions' || data.type == 'timetable' ||
+        data.type == 'streak' || data.type == 'record' ||
+        data.type == 'review' || data.type == 'challenge' || data.type == 'focus'
+      ) &&
+      data.message is string && data.message.size() >= 2 && data.message.size() <= 300 &&
+      data.pointsEarned is number && data.pointsEarned >= 0 && data.pointsEarned <= 50000 &&
+      data.fireCount is number && data.fireCount >= 0 && data.fireCount <= 100000 &&
+      data.clapCount is number && data.clapCount >= 0 && data.clapCount <= 100000 &&
+      data.trophyCount is number && data.trophyCount >= 0 && data.trophyCount <= 100000 &&
+      data.motivationCount is number && data.motivationCount >= 0 && data.motivationCount <= 100000 &&
+      data.lastReactedByUid is string && data.lastReactedByUid.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidMotivationalQuote(data) {
+      return data.keys().hasAll([
+        'communityId', 'text', 'category', 'authorUid', 'authorName',
+        'status', 'likesCount', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'communityId', 'text', 'category', 'authorUid', 'authorName',
+        'status', 'likesCount', 'createdAt', 'updatedAt'
+      ]) &&
+      data.communityId == 'elite-marathon' &&
+      data.text is string && data.text.size() >= 5 && data.text.size() <= 320 &&
+      data.category is string && (
+        data.category == 'daily' || data.category == 'exam' ||
+        data.category == 'comeback' || data.category == 'group'
+      ) &&
+      data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+      data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 60 &&
+      data.status is string && (data.status == 'approved' || data.status == 'pending') &&
+      data.likesCount is number && data.likesCount >= 0 && data.likesCount <= 100000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll([
+        'communityId', 'title', 'content', 'priority',
+        'targetMetric', 'authorUid', 'authorName', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'communityId', 'title', 'content', 'priority',
+        'targetMetric', 'authorUid', 'authorName', 'createdAt'
+      ]) &&
+      data.communityId == 'elite-marathon' &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+      data.content is string && data.content.size() >= 2 && data.content.size() <= 800 &&
+      data.priority is string && (data.priority == 'normal' || data.priority == 'exam' || data.priority == 'urgent') &&
+      data.targetMetric is string && data.targetMetric.size() <= 120 &&
+      data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+      data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 60 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidAppNotification(data) {
+      return data.keys().hasAll([
+        'communityId', 'targetUid', 'type', 'title',
+        'body', 'actorUid', 'actorName', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'communityId', 'targetUid', 'type', 'title',
+        'body', 'actorUid', 'actorName', 'createdAt'
+      ]) &&
+      data.communityId == 'elite-marathon' &&
+      data.targetUid is string && data.targetUid.size() >= 1 && data.targetUid.size() <= 128 &&
+      data.type is string && (
+        data.type == 'timetable' || data.type == 'review' ||
+        data.type == 'streak' || data.type == 'achievement' ||
+        data.type == 'leaderboard' || data.type == 'announcement'
+      ) &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+      data.body is string && data.body.size() >= 2 && data.body.size() <= 320 &&
+      data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+      data.actorName is string && data.actorName.size() >= 2 && data.actorName.size() <= 60 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidPersonalGoal(data) {
+      return data.keys().hasAll([
+        'uid', 'title', 'category', 'targetValue', 'currentValue',
+        'unit', 'dueDate', 'completed', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'title', 'category', 'targetValue', 'currentValue',
+        'unit', 'dueDate', 'completed', 'createdAt', 'updatedAt'
+      ]) &&
+      data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+      data.category is string && (data.category == 'daily' || data.category == 'weekly' || data.category == 'milestone') &&
+      data.targetValue is number && data.targetValue >= 1 && data.targetValue <= 1000000 &&
+      data.currentValue is number && data.currentValue >= 0 && data.currentValue <= 1000000 &&
+      data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 32 &&
+      data.dueDate is string && data.dueDate.size() <= 20 &&
+      data.completed is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // 1. /members/{uid}
+    match /members/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isApprovedMember());
+      allow list: if isApprovedMember() && existing().communityId == 'elite-marathon';
+      allow create: if isSignedIn() && isValidId(uid) && request.auth.uid == uid &&
+        isValidMemberProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().role == 'owner' && incoming().status == 'approved') ||
+          (
+            incoming().role == 'member' &&
+            incoming().status == 'pending' &&
+            incoming().totalPoints == 0 &&
+            exists(/databases/$(database)/documents/invitations/$(incoming().inviteCodeUsed)) &&
+            get(/databases/$(database)/documents/invitations/$(incoming().inviteCodeUsed)).data.status == 'active'
+          )
+        );
+      allow update: if isSignedIn() && isValidId(uid) && isValidMemberProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            request.auth.uid == uid &&
+            existing().status == 'approved' &&
+            incoming().role == existing().role &&
+            incoming().status == existing().status &&
+            incoming().inviteCodeUsed == existing().inviteCodeUsed &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'username', 'avatarUrl', 'totalPoints', 'questionsCompleted',
+              'studyHoursTotal', 'currentStreak', 'longestStreak', 'lastReviewDate',
+              'dailyQuestionTarget', 'weeklyQuestionTarget', 'focusSessionsCompleted',
+              'activeStudySubject', 'isStudyingNow', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // 2. /users_private/{uid} (Pillar 6: PII Isolation)
+    match /users_private/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if false;
+      allow create: if isSignedIn() && isValidId(uid) && request.auth.uid == uid &&
+        isValidUserPrivateInfo(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // 3. /invitations/{inviteCode}
+    match /invitations/{inviteCode} {
+      allow get: if isSignedIn() && isValidId(inviteCode);
+      allow list: if isAdmin() && existing().communityId == 'elite-marathon';
+      allow create: if isAdmin() && isValidId(inviteCode) &&
+        isValidInvitation(incoming()) &&
+        incoming().code == inviteCode &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(inviteCode) && isValidInvitation(incoming()) &&
+        incoming().code == existing().code &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            existing().status == 'active' &&
+            incoming().status == 'used' &&
+            incoming().usedByUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'usedByUid', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(inviteCode);
+    }
+
+    // 4. /config/{configId}
+    match /config/{configId} {
+      allow get: if isApprovedMember() && isValidId(configId);
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(configId) &&
+        isValidMarathonConfig(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(configId) &&
+        isValidMarathonConfig(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 5. /timetable_sessions/{sessionId}
+    match /timetable_sessions/{sessionId} {
+      allow get: if isApprovedMember() && isValidId(sessionId);
+      allow list: if isApprovedMember() && existing().communityId == 'elite-marathon';
+      allow create: if isApprovedMember() && isValidId(sessionId) &&
+        isValidTimetableSession(incoming()) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().lastEditedByUid == request.auth.uid &&
+        incoming().version == 1 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isApprovedMember() && isValidId(sessionId) &&
+        isValidTimetableSession(incoming()) &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdByName == existing().createdByName &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().lastEditedByUid == request.auth.uid &&
+        incoming().version == existing().version + 1 &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'date', 'subject', 'topic', 'startTime', 'endTime', 'description',
+            'assignedTo', 'assignedToName', 'status', 'lastEditedByUid',
+            'lastEditedByName', 'version', 'updatedAt'
+          ])
+        );
+      allow delete: if isApprovedMember() && isValidId(sessionId);
+    }
+
+    // 6. /timetable_history/{historyId}
+    match /timetable_history/{historyId} {
+      allow get: if isApprovedMember() && isValidId(historyId);
+      allow list: if isApprovedMember() && existing().communityId == 'elite-marathon';
+      allow create: if isApprovedMember() && isValidId(historyId) &&
+        isValidTimetableHistory(incoming()) &&
+        incoming().editorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // 7. /daily_reviews/{reviewId}
+    match /daily_reviews/{reviewId} {
+      allow get: if isApprovedMember() && isValidId(reviewId);
+      allow list: if isApprovedMember() && existing().communityId == 'elite-marathon';
+      allow create: if isApprovedMember() && isValidId(reviewId) &&
+        isValidDailyReview(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().flaggedByAdmin == false &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(reviewId) &&
+        isValidDailyReview(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['pointsAwarded', 'flaggedByAdmin']);
+      allow delete: if isAdmin() && isValidId(reviewId);
+    }
+
+    // 8. /point_transactions/{txId}
+    match /point_transactions/{txId} {
+      allow get: if isApprovedMember() && isValidId(txId);
+      allow list: if isApprovedMember() && existing().communityId == 'elite-marathon';
+      allow create: if isApprovedMember() && isValidId(txId) &&
+        isValidPointTransaction(incoming()) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time && (
+          isAdmin() ||
+          (incoming().uid == request.auth.uid && incoming().points >= 0 && incoming().points <= 500)
+        );
+      allow update, delete: if false;
+    }
+
+    // 9. /activity_feed/{activityId}
+    match /activity_feed/{activityId} {
+      allow get: if isApprovedMember() && isValidId(activityId);
+      allow list: if isApprovedMember() && existing().communityId == 'elite-marathon';
+      allow create: if isApprovedMember() && isValidId(activityId) &&
+        isValidActivityEvent(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isApprovedMember() && isValidId(activityId) &&
+        isValidActivityEvent(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().username == existing().username &&
+        incoming().type == existing().type &&
+        incoming().message == existing().message &&
+        incoming().pointsEarned == existing().pointsEarned &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            incoming().lastReactedByUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fireCount', 'clapCount', 'trophyCount', 'motivationCount', 'lastReactedByUid', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(activityId);
+    }
+
+    // 10. /quotes/{quoteId}
+    match /quotes/{quoteId} {
+      allow get: if isApprovedMember() && isValidId(quoteId);
+      allow list: if isApprovedMember() && existing().communityId == 'elite-marathon';
+      allow create: if isApprovedMember() && isValidId(quoteId) &&
+        isValidMotivationalQuote(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || incoming().status == 'pending'
+        );
+      allow update: if isApprovedMember() && isValidId(quoteId) &&
+        isValidMotivationalQuote(incoming()) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            existing().status == 'approved' &&
+            incoming().status == 'approved' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(quoteId);
+    }
+
+    // 11. /announcements/{announcementId}
+    match /announcements/{announcementId} {
+      allow get: if isApprovedMember() && isValidId(announcementId);
+      allow list: if isApprovedMember() && existing().communityId == 'elite-marathon';
+      allow create: if isAdmin() && isValidId(announcementId) &&
+        isValidAnnouncement(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    // 12. /notifications/{notificationId}
+    match /notifications/{notificationId} {
+      allow get: if isApprovedMember() && isValidId(notificationId);
+      allow list: if isApprovedMember() && existing().communityId == 'elite-marathon';
+      allow create: if isApprovedMember() && isValidId(notificationId) &&
+        isValidAppNotification(incoming()) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(notificationId);
+    }
+
+    // 13. /personal_goals/{goalId}
+    match /personal_goals/{goalId} {
+      allow get: if isApprovedMember() && isValidId(goalId) && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isApprovedMember() && existing().uid == request.auth.uid;
+      allow create: if isApprovedMember() && isValidId(goalId) &&
+        isValidPersonalGoal(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isApprovedMember() && isValidId(goalId) &&
+        isValidPersonalGoal(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'targetValue', 'currentValue', 'unit', 'dueDate', 'completed', 'updatedAt'
+        ]);
+      allow delete: if isApprovedMember() && isValidId(goalId) && existing().uid == request.auth.uid;
+    }
+  }
+}
