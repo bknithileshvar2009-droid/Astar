@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { User, signInWithPopup, signOut } from 'firebase/auth';
 import {
   doc,
   getDoc,
   serverTimestamp,
+  setDoc,
+  updateDoc,
   writeBatch,
 } from 'firebase/firestore';
 import {
@@ -72,9 +74,16 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   const [dailyTarget, setDailyTarget] = useState(50);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const autoBootstrappedUidRef = useRef<string | null>(null);
 
   const isOwnerUser =
     isAdminEmail(user?.email) && user?.emailVerified === true;
+
+  useEffect(() => {
+    if (user?.displayName && !username) {
+      setUsername(user.displayName);
+    }
+  }, [user?.displayName, username]);
 
   const handleGoogleLogin = async () => {
     setErrorMsg(null);
@@ -91,52 +100,71 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     setErrorMsg(null);
 
     try {
-      const batch = writeBatch(db);
-      const cleanName = (username.trim() || user.displayName || 'Marathon Captain').slice(0, 50);
+      const cleanName = (
+        username.trim() ||
+        user.displayName ||
+        (user.email?.split('@')[0] ?? 'Marathon Admin')
+      ).slice(0, 50);
       const avatar = (user.photoURL || GENERATED_ASSETS.avatarCaptain).slice(0, 500);
 
-      // 1. Create Owner Profile in /members/{uid}
+      // 1. Create or promote Admin Profile in /members/{uid} first so the user unlocks immediately
       const memberRef = doc(db, 'members', user.uid);
-      batch.set(memberRef, {
-        uid: user.uid,
-        communityId: COMMUNITY_ID,
-        username: cleanName,
-        avatarUrl: avatar,
-        role: 'owner',
-        status: 'approved',
-        inviteCodeUsed: 'OWNER-FOUNDER',
-        totalPoints: 100,
-        questionsCompleted: 120,
-        studyHoursTotal: 14,
-        currentStreak: 3,
-        longestStreak: 5,
-        lastReviewDate: '',
-        dailyQuestionTarget: 60,
-        weeklyQuestionTarget: 400,
-        focusSessionsCompleted: 4,
-        activeStudySubject: 'Algorithms & Core Revision',
-        isStudyingNow: true,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      const memberSnap = await getDoc(memberRef);
+      if (!memberSnap.exists()) {
+        await setDoc(memberRef, {
+          uid: user.uid,
+          communityId: COMMUNITY_ID,
+          username: cleanName,
+          avatarUrl: avatar,
+          role: 'owner',
+          status: 'approved',
+          inviteCodeUsed: 'OWNER-FOUNDER',
+          totalPoints: 100,
+          questionsCompleted: 120,
+          studyHoursTotal: 14,
+          currentStreak: 3,
+          longestStreak: 5,
+          lastReviewDate: '',
+          dailyQuestionTarget: 60,
+          weeklyQuestionTarget: 400,
+          focusSessionsCompleted: 4,
+          activeStudySubject: 'Algorithms & Core Revision',
+          isStudyingNow: true,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await updateDoc(memberRef, {
+          role: 'owner',
+          status: 'approved',
+          username: cleanName,
+          updatedAt: serverTimestamp(),
+        });
+      }
 
-      // 2. Create isolated PII record in /users_private/{uid}
+      // 2. Create isolated PII record in /users_private/{uid} only if not already created
       const privRef = doc(db, 'users_private', user.uid);
-      batch.set(privRef, {
-        uid: user.uid,
-        email: (user.email || OWNER_EMAIL).slice(0, 160),
-        createdAt: serverTimestamp(),
-      });
+      const privSnap = await getDoc(privRef);
+      if (!privSnap.exists()) {
+        await setDoc(privRef, {
+          uid: user.uid,
+          email: (user.email || OWNER_EMAIL).slice(0, 160),
+          createdAt: serverTimestamp(),
+        });
+      }
 
-      // 3. Create /config/marathon
+      // 3. Seed community defaults ONLY if not already initialized by another Admin
       const configRef = doc(db, 'config', 'marathon');
-      batch.set(configRef, {
-        ...DEFAULT_MARATHON_CONFIG,
-        updatedBy: user.uid,
-        updatedAt: serverTimestamp(),
-      });
+      const configSnap = await getDoc(configRef);
+      if (!configSnap.exists()) {
+        await setDoc(configRef, {
+          ...DEFAULT_MARATHON_CONFIG,
+          updatedBy: user.uid,
+          updatedAt: serverTimestamp(),
+        });
+      }
 
-      // 4. Create 4 Private Invitation Codes for the 3-4 invited friends
+      // 4. Create 4 Private Invitation Codes if they don't exist yet
       const defaultInvites = [
         { code: 'ELITE-SQUAD-01', invitedName: 'Friend Slot 1' },
         { code: 'ELITE-SQUAD-02', invitedName: 'Friend Slot 2' },
@@ -145,78 +173,108 @@ export const AuthGate: React.FC<AuthGateProps> = ({
       ];
       for (const inv of defaultInvites) {
         const invRef = doc(db, 'invitations', inv.code);
-        batch.set(invRef, {
-          code: inv.code,
-          communityId: COMMUNITY_ID,
-          invitedName: inv.invitedName,
-          status: 'active',
-          createdBy: user.uid,
-          usedByUid: '',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
+        const invSnap = await getDoc(invRef);
+        if (!invSnap.exists()) {
+          await setDoc(invRef, {
+            code: inv.code,
+            communityId: COMMUNITY_ID,
+            invitedName: inv.invitedName,
+            status: 'active',
+            createdBy: user.uid,
+            usedByUid: '',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
       }
 
-      // 5. Seed initial timetable session for today so the dashboard is immediately alive
+      // 5. Seed initial timetable session for today if it doesn't exist
       const today = getTodayDateString();
       const sessionRef = doc(db, 'timetable_sessions', `session_${today}_morning`);
-      batch.set(sessionRef, {
-        communityId: COMMUNITY_ID,
-        date: today,
-        subject: 'Core Concept Sprint',
-        topic: 'High-Weightage Problem Solving & PYQ Marathon',
-        startTime: '06:00',
-        endTime: '08:30',
-        description: 'Morning high-focus problem set. Target 40 questions with zero phone usage.',
-        assignedTo: 'all',
-        assignedToName: 'Whole Squad',
-        status: 'pending',
-        createdByUid: user.uid,
-        createdByName: cleanName,
-        lastEditedByUid: user.uid,
-        lastEditedByName: cleanName,
-        version: 1,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-
-      // 6. Seed initial announcement
-      const annRef = doc(db, 'announcements', 'welcome_notice');
-      batch.set(annRef, {
-        communityId: COMMUNITY_ID,
-        title: 'Welcome to MA² — Elite Study Marathon Command Center',
-        content:
-          'We are not studying alone. Share your timetable sessions, log your honest daily review every night, and keep the squad streak alive!',
-        priority: 'exam',
-        targetMetric: '5,000 Group Questions · 100% Daily Review Consistency',
-        authorUid: user.uid,
-        authorName: cleanName,
-        createdAt: serverTimestamp(),
-      });
-
-      // 7. Seed initial approved Tanglish quotes in Firestore
-      for (const q of BUILT_IN_TANGLISH_QUOTES.slice(0, 4)) {
-        const qRef = doc(db, 'quotes', q.id);
-        batch.set(qRef, {
+      const sessionSnap = await getDoc(sessionRef);
+      if (!sessionSnap.exists()) {
+        await setDoc(sessionRef, {
           communityId: COMMUNITY_ID,
-          text: q.text,
-          category: q.category,
-          authorUid: user.uid,
-          authorName: cleanName,
-          status: 'approved',
-          likesCount: 5,
+          date: today,
+          subject: 'Core Concept Sprint',
+          topic: 'High-Weightage Problem Solving & PYQ Marathon',
+          startTime: '06:00',
+          endTime: '08:30',
+          description:
+            'Morning high-focus problem set. Target 40 questions with zero phone usage.',
+          assignedTo: 'all',
+          assignedToName: 'Whole Squad',
+          status: 'pending',
+          createdByUid: user.uid,
+          createdByName: cleanName,
+          lastEditedByUid: user.uid,
+          lastEditedByName: cleanName,
+          version: 1,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
       }
 
-      await batch.commit();
+      // 6. Seed initial announcement if it doesn't exist
+      const annRef = doc(db, 'announcements', 'welcome_notice');
+      const annSnap = await getDoc(annRef);
+      if (!annSnap.exists()) {
+        await setDoc(annRef, {
+          communityId: COMMUNITY_ID,
+          title: 'Welcome to MA² — Elite Study Marathon Command Center',
+          content:
+            'We are not studying alone. Share your timetable sessions, log your honest daily review every night, and keep the squad streak alive!',
+          priority: 'exam',
+          targetMetric: '5,000 Group Questions · 100% Daily Review Consistency',
+          authorUid: user.uid,
+          authorName: cleanName,
+          createdAt: serverTimestamp(),
+        });
+      }
+
+      // 7. Seed initial approved Tanglish quotes if they don't exist
+      for (const q of BUILT_IN_TANGLISH_QUOTES.slice(0, 4)) {
+        const qRef = doc(db, 'quotes', q.id);
+        const qSnap = await getDoc(qRef);
+        if (!qSnap.exists()) {
+          await setDoc(qRef, {
+            communityId: COMMUNITY_ID,
+            text: q.text,
+            category: q.category,
+            authorUid: user.uid,
+            authorName: cleanName,
+            status: 'approved',
+            likesCount: 5,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
     } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Failed to initialize Admin profile.'
+      );
       handleFirestoreError(err, OperationType.WRITE, 'members');
     } finally {
       setSubmitting(false);
     }
   };
+
+  // Automatically bootstrap verified Admin accounts (kmmbabu@gmail.com & bknithileshvar2009@gmail.com)
+  // so they immediately enter the MA² Command Center without getting stuck on the setup screen
+  useEffect(() => {
+    if (
+      !authLoading &&
+      !profileLoading &&
+      user &&
+      isOwnerUser &&
+      !memberProfile &&
+      autoBootstrappedUidRef.current !== user.uid
+    ) {
+      autoBootstrappedUidRef.current = user.uid;
+      handleBootstrapOwner();
+    }
+  }, [authLoading, profileLoading, user, isOwnerUser, memberProfile]);
 
   const handleRedeemInvite = async (e: React.FormEvent) => {
     e.preventDefault();
